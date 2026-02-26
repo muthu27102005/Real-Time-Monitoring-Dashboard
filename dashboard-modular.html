@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Industrial Monitoring Dashboard - TNI26032</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root{
+            --bg: #f6f8fb;
+            --surface: #ffffff;
+            --muted: #6b7280;
+            --accent: #4f46e5;
+            --accent-2: #06b6d4;
+            --card-shadow: 0 10px 30px rgba(15,23,42,0.06);
+            --radius: 12px;
+            --container: 1200px;
+        }
+
+        *{box-sizing:border-box}
+        body{
+            margin:0;
+            font-family: Inter, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background:var(--bg);
+            color:#0f172a;
+            -webkit-font-smoothing:antialiased;
+        }
+
+        .container{max-width:var(--container);margin:24px auto;padding:0 20px}
+
+        header{background:transparent;padding:8px 12px 20px 12px}
+        header h1{font-size:20px;color:var(--accent);margin-bottom:6px}
+        .subtitle{color:var(--muted);font-size:13px}
+
+        .nav-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+        .nav-btn{padding:8px 14px;background:var(--surface);border-radius:10px;border:1px solid rgba(15,23,42,0.04);cursor:pointer;font-weight:600;color:var(--muted);transition:transform .18s,box-shadow .18s}
+        .nav-btn:hover{transform:translateY(-3px);box-shadow:var(--card-shadow)}
+        .nav-btn.active{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;border:none}
+
+        .module{display:none}
+        .module.active{display:block}
+
+        .dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:20px}
+        .card{background:var(--surface);padding:16px;border-radius:var(--radius);box-shadow:var(--card-shadow);transition:transform .18s}
+        .card:hover{transform:translateY(-6px)}
+        .card-title{font-size:12px;color:var(--muted);text-transform:uppercase;font-weight:700}
+        .metric-value{font-size:26px;font-weight:800;margin-top:8px}
+
+        .chart-container{background:var(--surface);padding:16px;border-radius:var(--radius);box-shadow:var(--card-shadow);margin-bottom:18px}
+        .chart-title{font-size:14px;font-weight:700;color:#0f172a;margin-bottom:12px}
+
+        .two-column{display:grid;grid-template-columns:1fr 420px;gap:16px}
+        @media (max-width:1000px){.two-column{grid-template-columns:1fr}}
+
+        .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+        @media (max-width:900px){.stats-row{grid-template-columns:repeat(2,1fr)}}
+        @media (max-width:600px){.stats-row{grid-template-columns:1fr}}
+
+        .stat-box{background:#f8fafc;padding:12px;border-radius:10px}
+        .stat-label{font-size:11px;color:var(--muted);text-transform:uppercase}
+        .stat-value{font-size:20px;font-weight:800;margin-top:6px}
+
+        .analysis-table{width:100%;border-collapse:collapse}
+        .analysis-table th{background:#fbfbff;padding:10px;text-align:left;color:var(--muted);font-weight:700}
+        .analysis-table td{padding:10px;border-top:1px solid rgba(15,23,42,0.04)}
+
+        .status-badge{display:inline-block;padding:6px 12px;border-radius:999px;font-weight:700;font-size:12px}
+        .status-normal{background:#ecfdf5;color:#065f46}
+        .status-warning{background:#fff7ed;color:#92400e}
+        .status-alert{background:#fff1f2;color:#9f1239}
+
+        @media (max-width:768px){.dashboard-grid{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Industrial Water & Energy Monitoring System</h1>
+            <p class="subtitle"> Real-time Sensor Data Dashboard</p>
+        </header>
+        
+        <!-- Navigation -->
+        <div class="nav-tabs">
+            <button class="nav-btn active" onclick="switchModule('overview')">📊 Overview</button>
+            <button class="nav-btn" onclick="switchModule('water')">💧 Water Analysis</button>
+            <button class="nav-btn" onclick="switchModule('energy')">⚡ Energy Analysis</button>
+            <button class="nav-btn" onclick="switchModule('temperature')">🌡️ Temperature Analysis</button>
+            <button class="nav-btn" onclick="switchModule('pressure')">📈 Pressure Analysis</button>
+            <button class="nav-btn" onclick="switchModule('efficiency')">📉 Efficiency & Optimization</button>
+            <button class="nav-btn" onclick="switchModule('alerts')">⚠️ Alerts & Maintenance</button>
+        </div>
+        
+        <!-- ==================== OVERVIEW MODULE ==================== -->
+        <div id="overview" class="module active">
+            <div class="dashboard-grid">
+                <div class="card">
+                    <div class="card-title">💧 Water Consumption</div>
+                    <div class="metric-value water-color">
+                        <span id="waterConsumption">245.3</span><span class="metric-unit">L/min</span>
+                    </div>
+                    <div class="status-badge status-normal" id="waterStatus">Normal Operation</div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-title">⚡ Energy Consumption</div>
+                    <div class="metric-value energy-color">
+                        <span id="energyConsumption">156.8</span><span class="metric-unit">kW</span>
+                    </div>
+                    <div class="status-badge status-normal" id="energyStatus">Normal Operation</div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-title">🌡️ Cooling System Temp</div>
+                    <div class="metric-value temp-color">
+                        <span id="temperature">48.5</span><span class="metric-unit">°C</span>
+                    </div>
+                    <div class="status-badge status-normal" id="tempStatus">Normal Range</div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-title">📊 System Pressure</div>
+                    <div class="metric-value pressure-color">
+                        <span id="pressure">3.2</span><span class="metric-unit">bar</span>
+                    </div>
+                    <div class="status-badge status-normal" id="pressureStatus">Normal Range</div>
+                </div>
+            </div>
+            
+            <div class="two-column">
+                <div class="chart-container">
+                    <div class="chart-title">System Overview (Last 24 Hours)</div>
+                    <canvas id="overviewChart"></canvas>
+                </div>
+                
+                <div class="alerts-container">
+                    <div class="chart-title">⚠️ Recent Alerts</div>
+                    <div id="overviewAlerts"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- ==================== WATER ANALYSIS MODULE ==================== -->
+        <div id="water" class="module">
+            <div class="stats-row">
+                <div class="stat-box">
+                    <div class="stat-label">Current Flow</div>
+                    <div class="stat-value water-color" id="waterCurrent">245.3 L/min</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Daily Average</div>
+                    <div class="stat-value water-color" id="waterAverage">248.5 L/min</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Peak Usage</div>
+                    <div class="stat-value water-color" id="waterPeak">295.2 L/min</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Daily Total</div>
+                    <div class="stat-value water-color" id="waterTotal">356,480 L</div>
+                </div>
+            </div>
+            
+            <div class="two-column">
+                <div class="chart-container">
+                    <div class="chart-title">Water Flow Trend (24 Hours)</div>
+                    <canvas id="waterChart"></canvas>
+                </div>
+                
+                <div class="chart-container">
+                    <div class="chart-title">Water Usage by Zone</div>
+                    <canvas id="waterZoneChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">Water Consumption Analysis</div>
+                <table class="analysis-table">
+                    <thead>
+                        <tr>
+                            <th>Equipment</th>
+                            <th>Current Flow</th>
+                            <th>Daily Consumption</th>
+                            <th>Status</th>
+                            <th>Anomaly</th>
+                        </tr>
+                    </thead>
+                    <tbody id="waterAnalysisTable">
+                        <tr>
+                            <td>Cooling System</td>
+                            <td>145.2 L/min</td>
+                            <td>209,088 L</td>
+                            <td><span class="status-badge status-normal">Normal</span></td>
+                            <td>None</td>
+                        </tr>
+                        <tr>
+                            <td>Cleaning System</td>
+                            <td>78.4 L/min</td>
+                            <td>112,896 L</td>
+                            <td><span class="status-badge status-normal">Normal</span></td>
+                            <td>None</td>
+                        </tr>
+                        <tr>
+                            <td>Processing Plant</td>
+                            <td>21.7 L/min</td>
+                            <td>31,248 L</td>
+                            <td><span class="status-badge status-normal">Normal</span></td>
+                            <td>None</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- ==================== ENERGY ANALYSIS MODULE ==================== -->
+        <div id="energy" class="module">
+            <div class="stats-row">
+                <div class="stat-box">
+                    <div class="stat-label">Current Usage</div>
+                    <div class="stat-value energy-color" id="energyCurrent">156.8 kW</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Daily Average</div>
+                    <div class="stat-value energy-color" id="energyAverage">158.2 kW</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Peak Usage</div>
+                    <div class="stat-value energy-color" id="energyPeak">178.5 kW</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Daily Consumption</div>
+                    <div class="stat-value energy-color" id="energyTotal">3,797 kWh</div>
+                </div>
+            </div>
+            
+            <div class="two-column">
+                <div class="chart-container">
+                    <div class="chart-title">Energy Consumption Trend (24 Hours)</div>
+                    <canvas id="energyChart"></canvas>
+                </div>
+                
+                <div class="chart-container">
+                    <div class="chart-title">Energy Distribution by Equipment</div>
+                    <canvas id="energyDistributionChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">Equipment Energy Analysis</div>
+                <table class="analysis-table">
+                    <thead>
+                        <tr>
+                            <th>Equipment</th>
+                            <th>Current Power</th>
+                            <th>Daily Energy</th>
+                            <th>Efficiency</th>
+                            <th>Cost/Day</th>
+                        </tr>
+                    </thead>
+                    <tbody id="energyAnalysisTable">
+                        <tr>
+                            <td>Furnace A</td>
+                            <td>85.3 kW</td>
+                            <td>2,047.2 kWh</td>
+                            <td>
+                                <div class="efficiency-bar">
+                                    <div class="efficiency-fill" style="width: 72%;">72%</div>
+                                </div>
+                            </td>
+                            <td>$614</td>
+                        </tr>
+                        <tr>
+                            <td>Press Machine</td>
+                            <td>54.2 kW</td>
+                            <td>1,300.8 kWh</td>
+                            <td>
+                                <div class="efficiency-bar">
+                                    <div class="efficiency-fill" style="width: 85%;">85%</div>
+                                </div>
+                            </td>
+                            <td>$390</td>
+                        </tr>
+                        <tr>
+                            <td>Pump System</td>
+                            <td>17.3 kW</td>
+                            <td>415.2 kWh</td>
+                            <td>
+                                <div class="efficiency-bar">
+                                    <div class="efficiency-fill" style="width: 78%;">78%</div>
+                                </div>
+                            </td>
+                            <td>$125</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- ==================== TEMPERATURE ANALYSIS MODULE ==================== -->
+        <div id="temperature" class="module">
+            <div class="stats-row">
+                <div class="stat-box">
+                    <div class="stat-label">Current Temp</div>
+                    <div class="stat-value temp-color" id="tempCurrent">48.5 °C</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Average Temp</div>
+                    <div class="stat-value temp-color" id="tempAverage">48.2 °C</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Max Temperature</div>
+                    <div class="stat-value temp-color" id="tempMax">51.8 °C</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Min Temperature</div>
+                    <div class="stat-value temp-color" id="tempMin">45.3 °C</div>
+                </div>
+            </div>
+            
+            <div class="two-column">
+                <div class="chart-container">
+                    <div class="chart-title">Temperature Monitoring (24 Hours)</div>
+                    <canvas id="tempChart"></canvas>
+                </div>
+                
+                <div class="chart-container">
+                    <div class="chart-title">Temperature vs Water Flow Correlation</div>
+                    <canvas id="tempCorrelationChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">Cooling System Temperature Analysis</div>
+                <table class="analysis-table">
+                    <thead>
+                        <tr>
+                            <th>Zone</th>
+                            <th>Current Temp</th>
+                            <th>Target Range</th>
+                            <th>Status</th>
+                            <th>Cooling Efficiency</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tempAnalysisTable">
+                        <tr>
+                            <td>Main Furnace</td>
+                            <td>48.5 °C</td>
+                            <td>45-52 °C</td>
+                            <td><span class="status-badge status-normal">Optimal</span></td>
+                            <td>92%</td>
+                        </tr>
+                        <tr>
+                            <td>Secondary Furnace</td>
+                            <td>47.2 °C</td>
+                            <td>45-52 °C</td>
+                            <td><span class="status-badge status-normal">Optimal</span></td>
+                            <td>95%</td>
+                        </tr>
+                        <tr>
+                            <td>Processing Area</td>
+                            <td>49.1 °C</td>
+                            <td>45-52 °C</td>
+                            <td><span class="status-badge status-normal">Optimal</span></td>
+                            <td>88%</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- ==================== PRESSURE ANALYSIS MODULE ==================== -->
+        <div id="pressure" class="module">
+            <div class="stats-row">
+                <div class="stat-box">
+                    <div class="stat-label">Current Pressure</div>
+                    <div class="stat-value pressure-color" id="pressureCurrent">3.2 bar</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Average Pressure</div>
+                    <div class="stat-value pressure-color" id="pressureAverage">3.15 bar</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Max Pressure</div>
+                    <div class="stat-value pressure-color" id="pressureMax">3.6 bar</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Min Pressure</div>
+                    <div class="stat-value pressure-color" id="pressureMin">2.9 bar</div>
+                </div>
+            </div>
+            
+            <div class="two-column">
+                <div class="chart-container">
+                    <div class="chart-title">Pressure Monitoring (24 Hours)</div>
+                    <canvas id="pressureChart"></canvas>
+                </div>
+                
+                <div class="chart-container">
+                    <div class="chart-title">Pressure Stability Analysis</div>
+                    <canvas id="pressureStabilityChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">System Pressure Analysis</div>
+                <table class="analysis-table">
+                    <thead>
+                        <tr>
+                            <th>System Component</th>
+                            <th>Current Pressure</th>
+                            <th>Operating Range</th>
+                            <th>Status</th>
+                            <th>Safety Margin</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pressureAnalysisTable">
+                        <tr>
+                            <td>Cooling Circuit 1</td>
+                            <td>3.2 bar</td>
+                            <td>2.8-3.8 bar</td>
+                            <td><span class="status-badge status-normal">Safe</span></td>
+                            <td>20%</td>
+                        </tr>
+                        <tr>
+                            <td>Cooling Circuit 2</td>
+                            <td>3.1 bar</td>
+                            <td>2.8-3.8 bar</td>
+                            <td><span class="status-badge status-normal">Safe</span></td>
+                            <td>22%</td>
+                        </tr>
+                        <tr>
+                            <td>Process Water Line</td>
+                            <td>3.3 bar</td>
+                            <td>2.8-3.8 bar</td>
+                            <td><span class="status-badge status-normal">Safe</span></td>
+                            <td>18%</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- ==================== EFFICIENCY & OPTIMIZATION MODULE ==================== -->
+        <div id="efficiency" class="module">
+            <div class="stats-row">
+                <div class="stat-box">
+                    <div class="stat-label">Overall Efficiency</div>
+                    <div class="stat-value" style="color: #27ae60;">82.5%</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Water Efficiency</div>
+                    <div class="stat-value" style="color: #3498db;">75.3%</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Energy Efficiency</div>
+                    <div class="stat-value" style="color: #e74c3c;">81.2%</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Cost Savings Potential</div>
+                    <div class="stat-value" style="color: #f39c12;">$1,245/day</div>
+                </div>
+            </div>
+            
+            <div class="two-column">
+                <div class="chart-container">
+                    <div class="chart-title">Efficiency Trend (7 Days)</div>
+                    <canvas id="efficiencyTrendChart"></canvas>
+                </div>
+                
+                <div class="chart-container">
+                    <div class="chart-title">Cost vs Efficiency Analysis</div>
+                    <canvas id="costEfficiencyChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">Optimization Recommendations</div>
+                <table class="analysis-table">
+                    <thead>
+                        <tr>
+                            <th>Issue</th>
+                            <th>Current Status</th>
+                            <th>Recommendation</th>
+                            <th>Potential Savings</th>
+                            <th>Priority</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recommendationsTable">
+                        <tr>
+                            <td>Furnace A Efficiency</td>
+                            <td>72%</td>
+                            <td>Calibrate heating elements and clean heat exchanger</td>
+                            <td>$180/day</td>
+                            <td><span class="status-badge status-warning">High</span></td>
+                        </tr>
+                        <tr>
+                            <td>Water Flow Optimization</td>
+                            <td>248.5 L/min avg</td>
+                            <td>Install variable flow pump system</td>
+                            <td>$95/day</td>
+                            <td><span class="status-badge status-normal">Medium</span></td>
+                        </tr>
+                        <tr>
+                            <td>Peak Load Management</td>
+                            <td>178.5 kW peak</td>
+                            <td>Schedule shift start times to reduce simultaneous load</td>
+                            <td>$320/day</td>
+                            <td><span class="status-badge status-warning">High</span></td>
+                        </tr>
+                        <tr>
+                            <td>Cooling Efficiency</td>
+                            <td>91.5% avg</td>
+                            <td>Clean cooling coils monthly for optimal performance</td>
+                            <td>$65/day</td>
+                            <td><span class="status-badge status-normal">Low</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- ==================== ALERTS & MAINTENANCE MODULE ==================== -->
+        <div id="alerts" class="module">
+            <div class="alerts-container">
+                <div class="chart-title">🔴 System Alerts & Notifications</div>
+                <div id="alertsContainer" style="min-height: 400px;"></div>
+            </div>
+            
+            <div style="margin-top: 20px;">
+                <div class="chart-container">
+                    <div class="chart-title">Maintenance Schedule</div>
+                    <table class="analysis-table">
+                        <thead>
+                            <tr>
+                                <th>Equipment</th>
+                                <th>Last Maintenance</th>
+                                <th>Next Due</th>
+                                <th>Status</th>
+                                <th>Action Required</th>
+                            </tr>
+                        </thead>
+                        <tbody id="maintenanceTable">
+                            <tr>
+                                <td>Furnace A</td>
+                                <td>2026-02-15</td>
+                                <td>2026-03-15</td>
+                                <td><span class="status-badge status-normal">On Schedule</span></td>
+                                <td>Routine inspection</td>
+                            </tr>
+                            <tr>
+                                <td>Cooling System</td>
+                                <td>2026-01-20</td>
+                                <td>2026-03-20</td>
+                                <td><span class="status-badge status-warning">Due Soon</span></td>
+                                <td>Filter replacement & cleaning</td>
+                            </tr>
+                            <tr>
+                                <td>Pump System</td>
+                                <td>2026-02-01</td>
+                                <td>2026-05-01</td>
+                                <td><span class="status-badge status-normal">On Schedule</span></td>
+                                <td>Routine check</td>
+                            </tr>
+                            <tr>
+                                <td>Pressure Gauge</td>
+                                <td>2026-02-10</td>
+                                <td>2026-08-10</td>
+                                <td><span class="status-badge status-normal">On Schedule</span></td>
+                                <td>Calibration verification</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // ==================== SENSOR SIMULATOR ====================
+        class SensorSimulator {
+            constructor() {
+                this.waterFlow = 245;
+                this.energyUsage = 156;
+                this.temperature = 48.5;
+                this.pressure = 3.2;
+                this.alerts = [];
+                this.updateInterval = 2000;
+                this.historicalWater = [];
+                this.historicalEnergy = [];
+                this.historicalTemp = [];
+                this.historicalPressure = [];
+                
+                // Initialize with 24 hours of data
+                for (let i = 0; i < 24; i++) {
+                    this.historicalWater.push(245 + (Math.random() - 0.5) * 30);
+                    this.historicalEnergy.push(156 + (Math.random() - 0.5) * 25);
+                    this.historicalTemp.push(48.5 + (Math.random() - 0.5) * 3);
+                    this.historicalPressure.push(3.2 + (Math.random() - 0.5) * 0.4);
+                }
+            }
+            
+            generateRandomVariation(baseValue, maxVariation) {
+                return baseValue + (Math.random() - 0.5) * maxVariation;
+            }
+            
+            updateSensorData() {
+                this.waterFlow = Math.max(200, Math.min(300, this.generateRandomVariation(this.waterFlow, 20)));
+                this.energyUsage = Math.max(120, Math.min(180, this.generateRandomVariation(this.energyUsage, 15)));
+                this.temperature = Math.max(45, Math.min(55, this.generateRandomVariation(this.temperature, 3)));
+                this.pressure = Math.max(2.5, Math.min(3.8, this.generateRandomVariation(this.pressure, 0.3)));
+                
+                // Update historical data
+                this.historicalWater.push(this.waterFlow);
+                this.historicalWater.shift();
+                this.historicalEnergy.push(this.energyUsage);
+                this.historicalEnergy.shift();
+                this.historicalTemp.push(this.temperature);
+                this.historicalTemp.shift();
+                this.historicalPressure.push(this.pressure);
+                this.historicalPressure.shift();
+                
+                this.checkThresholds();
+            }
+            
+            checkThresholds() {
+                this.alerts = [];
+                
+                if (this.waterFlow > 280) {
+                    this.alerts.push({
+                        type: 'warning',
+                        message: 'High water consumption detected - Possible leak in cooling system',
+                        time: new Date().toLocaleTimeString()
+                    });
+                }
+                
+                if (this.energyUsage > 170) {
+                    this.alerts.push({
+                        type: 'warning',
+                        message: 'Energy usage exceeds normal levels - Check furnace efficiency',
+                        time: new Date().toLocaleTimeString()
+                    });
+                }
+                
+                if (this.temperature > 52) {
+                    this.alerts.push({
+                        type: 'critical',
+                        message: 'CRITICAL: Cooling system temperature too high!',
+                        time: new Date().toLocaleTimeString()
+                    });
+                }
+                
+                if (this.pressure < 2.8) {
+                    this.alerts.push({
+                        type: 'warning',
+                        message: 'System pressure below optimal range - Inspect pump performance',
+                        time: new Date().toLocaleTimeString()
+                    });
+                }
+            }
+            
+            getData() {
+                return {
+                    waterFlow: this.waterFlow.toFixed(1),
+                    energyUsage: this.energyUsage.toFixed(1),
+                    temperature: this.temperature.toFixed(1),
+                    pressure: this.pressure.toFixed(1),
+                    alerts: this.alerts,
+                    historical: {
+                        water: this.historicalWater,
+                        energy: this.historicalEnergy,
+                        temp: this.historicalTemp,
+                        pressure: this.historicalPressure
+                    }
+                };
+            }
+        }
+        
+        const simulator = new SensorSimulator();
+        let charts = {};
+        
+        // ==================== MODULE SWITCHING ====================
+        function switchModule(moduleName) {
+            document.querySelectorAll('.module').forEach(el => el.classList.remove('active'));
+            document.getElementById(moduleName).classList.add('active');
+            
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Initialize charts for the module
+            setTimeout(initializeCharts, 100);
+        }
+        
+        // ==================== CHART INITIALIZATION ====================
+        function initializeCharts() {
+            const data = simulator.getData();
+            
+            // Overview Chart
+            if (!charts.overview && document.getElementById('overviewChart')) {
+                const ctx = document.getElementById('overviewChart').getContext('2d');
+                charts.overview = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: generateTimeLabels(24),
+                        datasets: [
+                            {
+                                label: 'Water (L/min)',
+                                data: data.historical.water,
+                                borderColor: '#3498db',
+                                backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                                yAxisID: 'y',
+                                tension: 0.4
+                            },
+                            {
+                                label: 'Energy (kW)',
+                                data: data.historical.energy,
+                                borderColor: '#e74c3c',
+                                backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                                yAxisID: 'y1',
+                                tension: 0.4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        interaction: { mode: 'index', intersect: false },
+                        scales: {
+                            y: { type: 'linear', display: true, position: 'left' },
+                            y1: { type: 'linear', display: true, position: 'right' }
+                        }
+                    }
+                });
+            }
+            
+            // Water Chart
+            if (!charts.water && document.getElementById('waterChart')) {
+                const ctx = document.getElementById('waterChart').getContext('2d');
+                charts.water = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: generateTimeLabels(24),
+                        datasets: [{
+                            label: 'Water Flow (L/min)',
+                            data: data.historical.water,
+                            borderColor: '#3498db',
+                            backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: { responsive: true }
+                });
+            }
+            
+            // Water Zone Chart
+            if (!charts.waterZone && document.getElementById('waterZoneChart')) {
+                const ctx = document.getElementById('waterZoneChart').getContext('2d');
+                charts.waterZone = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Cooling System', 'Cleaning System', 'Processing Plant'],
+                        datasets: [{
+                            data: [145.2, 78.4, 21.7],
+                            backgroundColor: ['#3498db', '#5dade2', '#85c1e2']
+                        }]
+                    },
+                    options: { responsive: true }
+                });
+            }
+            
+            // Energy Chart
+            if (!charts.energy && document.getElementById('energyChart')) {
+                const ctx = document.getElementById('energyChart').getContext('2d');
+                charts.energy = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: generateTimeLabels(24),
+                        datasets: [{
+                            label: 'Energy Consumption (kW)',
+                            data: data.historical.energy,
+                            borderColor: '#e74c3c',
+                            backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: { responsive: true }
+                });
+            }
+            
+            // Energy Distribution Chart
+            if (!charts.energyDistribution && document.getElementById('energyDistributionChart')) {
+                const ctx = document.getElementById('energyDistributionChart').getContext('2d');
+                charts.energyDistribution = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Furnace A', 'Press Machine', 'Pump System'],
+                        datasets: [{
+                            data: [85.3, 54.2, 17.3],
+                            backgroundColor: ['#e74c3c', '#ec7063', '#f1948a']
+                        }]
+                    },
+                    options: { responsive: true }
+                });
+            }
+            
+            // Temperature Chart
+            if (!charts.temp && document.getElementById('tempChart')) {
+                const ctx = document.getElementById('tempChart').getContext('2d');
+                charts.temp = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: generateTimeLabels(24),
+                        datasets: [{
+                            label: 'Temperature (°C)',
+                            data: data.historical.temp,
+                            borderColor: '#f39c12',
+                            backgroundColor: 'rgba(243, 156, 18, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: { responsive: true }
+                });
+            }
+            
+            // Temperature Correlation Chart
+            if (!charts.tempCorrelation && document.getElementById('tempCorrelationChart')) {
+                const ctx = document.getElementById('tempCorrelationChart').getContext('2d');
+                charts.tempCorrelation = new Chart(ctx, {
+                    type: 'scatter',
+                    data: {
+                        datasets: [{
+                            label: 'Water Flow vs Temperature',
+                            data: data.historical.water.map((w, i) => ({ x: w, y: data.historical.temp[i] })),
+                            borderColor: '#f39c12',
+                            backgroundColor: 'rgba(243, 156, 18, 0.5)'
+                        }]
+                    },
+                    options: { responsive: true }
+                });
+            }
+            
+            // Pressure Chart
+            if (!charts.pressure && document.getElementById('pressureChart')) {
+                const ctx = document.getElementById('pressureChart').getContext('2d');
+                charts.pressure = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: generateTimeLabels(24),
+                        datasets: [{
+                            label: 'Pressure (bar)',
+                            data: data.historical.pressure,
+                            borderColor: '#9b59b6',
+                            backgroundColor: 'rgba(155, 89, 182, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: { responsive: true }
+                });
+            }
+            
+            // Pressure Stability Chart
+            if (!charts.pressureStability && document.getElementById('pressureStabilityChart')) {
+                const ctx = document.getElementById('pressureStabilityChart').getContext('2d');
+                charts.pressureStability = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Cooling Circuit 1', 'Cooling Circuit 2', 'Process Water'],
+                        datasets: [{
+                            label: 'Current Pressure (bar)',
+                            data: [3.2, 3.1, 3.3],
+                            backgroundColor: ['#9b59b6', '#8e44ad', '#7d3c98']
+                        }]
+                    },
+                    options: { responsive: true }
+                });
+            }
+            
+            // Efficiency Trend Chart
+            if (!charts.efficiencyTrend && document.getElementById('efficiencyTrendChart')) {
+                const ctx = document.getElementById('efficiencyTrendChart').getContext('2d');
+                charts.efficiencyTrend = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                        datasets: [{
+                            label: 'Efficiency (%)',
+                            data: [80.2, 81.5, 82.1, 82.8, 82.5, 81.9, 82.5],
+                            borderColor: '#27ae60',
+                            backgroundColor: 'rgba(39, 174, 96, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: { responsive: true }
+                });
+            }
+            
+            // Cost Efficiency Chart
+            if (!charts.costEfficiency && document.getElementById('costEfficiencyChart')) {
+                const ctx = document.getElementById('costEfficiencyChart').getContext('2d');
+                charts.costEfficiency = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+                        datasets: [
+                            {
+                                label: 'Daily Cost ($)',
+                                data: [3850, 3920, 3765, 3890, 3840, 3680, 3750],
+                                backgroundColor: '#e74c3c'
+                            },
+                            {
+                                label: 'Efficiency (%)',
+                                data: [80.2, 81.5, 82.1, 82.8, 82.5, 81.9, 82.5],
+                                backgroundColor: '#27ae60'
+                            }
+                        ]
+                    },
+                    options: { responsive: true }
+                });
+            }
+        }
+        
+        // ==================== HELPER FUNCTIONS ====================
+        function generateTimeLabels(hours) {
+            const labels = [];
+            for (let i = hours - 1; i >= 0; i--) {
+                const date = new Date();
+                date.setHours(date.getHours() - i);
+                labels.push(date.getHours() + ':00');
+            }
+            return labels;
+        }
+        
+        function updateDisplay() {
+            simulator.updateSensorData();
+            const data = simulator.getData();
+            
+            // Update Overview Module
+            document.getElementById('waterConsumption').textContent = data.waterFlow;
+            document.getElementById('energyConsumption').textContent = data.energyUsage;
+            document.getElementById('temperature').textContent = data.temperature;
+            document.getElementById('pressure').textContent = data.pressure;
+            
+            // Update status badges
+            updateStatusBadge('waterStatus', parseFloat(data.waterFlow), [200, 280]);
+            updateStatusBadge('energyStatus', parseFloat(data.energyUsage), [120, 170]);
+            updateStatusBadge('tempStatus', parseFloat(data.temperature), [45, 52]);
+            updateStatusBadge('pressureStatus', parseFloat(data.pressure), [2.8, 3.5]);
+            
+            // Update Water Module
+            document.getElementById('waterCurrent').textContent = data.waterFlow + ' L/min';
+            document.getElementById('waterAverage').textContent = (Math.mean(data.historical.water)).toFixed(1) + ' L/min';
+            document.getElementById('waterPeak').textContent = (Math.max(...data.historical.water)).toFixed(1) + ' L/min';
+            document.getElementById('waterTotal').textContent = (Math.mean(data.historical.water) * 1440).toFixed(0) + ' L';
+            
+            // Update Energy Module
+            document.getElementById('energyCurrent').textContent = data.energyUsage + ' kW';
+            document.getElementById('energyAverage').textContent = (Math.mean(data.historical.energy)).toFixed(1) + ' kW';
+            document.getElementById('energyPeak').textContent = (Math.max(...data.historical.energy)).toFixed(1) + ' kW';
+            document.getElementById('energyTotal').textContent = (Math.mean(data.historical.energy) * 24).toFixed(0) + ' kWh';
+            
+            // Update Temperature Module
+            document.getElementById('tempCurrent').textContent = data.temperature + ' °C';
+            document.getElementById('tempAverage').textContent = (Math.mean(data.historical.temp)).toFixed(1) + ' °C';
+            document.getElementById('tempMax').textContent = (Math.max(...data.historical.temp)).toFixed(1) + ' °C';
+            document.getElementById('tempMin').textContent = (Math.min(...data.historical.temp)).toFixed(1) + ' °C';
+            
+            // Update Pressure Module
+            document.getElementById('pressureCurrent').textContent = data.pressure + ' bar';
+            document.getElementById('pressureAverage').textContent = (Math.mean(data.historical.pressure)).toFixed(2) + ' bar';
+            document.getElementById('pressureMax').textContent = (Math.max(...data.historical.pressure)).toFixed(1) + ' bar';
+            document.getElementById('pressureMin').textContent = (Math.min(...data.historical.pressure)).toFixed(1) + ' bar';
+            
+            // Update Alerts
+            updateAlerts(data.alerts);
+            
+            // Update charts if they exist
+            if (Object.keys(charts).length > 0) {
+                updateCharts(data);
+            }
+        }
+        
+        function updateStatusBadge(elementId, value, thresholds) {
+            const element = document.getElementById(elementId);
+            element.className = 'status-badge';
+            if (value < thresholds[0]) {
+                element.classList.add('status-warning');
+                element.textContent = 'Low';
+            } else if (value > thresholds[1]) {
+                element.classList.add('status-alert');
+                element.textContent = 'High';
+            } else {
+                element.classList.add('status-normal');
+                element.textContent = 'Normal';
+            }
+        }
+        
+        function updateAlerts(alerts) {
+            const container = document.getElementById('alertsContainer');
+            const overviewContainer = document.getElementById('overviewAlerts');
+            
+            if (alerts.length === 0) {
+                const normalMsg = '<div style="color: #27ae60; padding: 10px;">✓ All systems operating normally</div>';
+                container.innerHTML = normalMsg;
+                if (overviewContainer) overviewContainer.innerHTML = normalMsg;
+                return;
+            }
+            
+            const alertHTML = alerts.map(alert => `
+                <div class="alert-item ${alert.type === 'critical' ? 'critical' : ''}">
+                    <strong>${alert.type === 'critical' ? '🔴 CRITICAL' : '⚠️ WARNING'}</strong>: ${alert.message}
+                    <div class="alert-time">${alert.time}</div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = alertHTML;
+            if (overviewContainer) overviewContainer.innerHTML = alertHTML.slice(0, 350);
+        }
+        
+        function updateCharts(data) {
+            // Update all charts with new data
+            Object.keys(charts).forEach(key => {
+                if (charts[key] && charts[key].data.datasets.length > 0) {
+                    charts[key].data.datasets.forEach(dataset => {
+                        if (dataset.data && Array.isArray(dataset.data)) {
+                            dataset.data.shift();
+                            if (key === 'overview') {
+                                if (dataset.label.includes('Water')) {
+                                    dataset.data.push(parseFloat(data.waterFlow));
+                                } else if (dataset.label.includes('Energy')) {
+                                    dataset.data.push(parseFloat(data.energyUsage));
+                                }
+                            } else if (key === 'water') {
+                                dataset.data.push(parseFloat(data.waterFlow));
+                            } else if (key === 'energy') {
+                                dataset.data.push(parseFloat(data.energyUsage));
+                            } else if (key === 'temp') {
+                                dataset.data.push(parseFloat(data.temperature));
+                            } else if (key === 'pressure') {
+                                dataset.data.push(parseFloat(data.pressure));
+                            }
+                        }
+                    });
+                    charts[key].update('none');
+                }
+            });
+        }
+        
+        // Add Math.mean helper function
+        Math.mean = function(arr) {
+            return arr.reduce((a, b) => a + b, 0) / arr.length;
+        };
+        
+        // Start real-time updates
+        setInterval(updateDisplay, simulator.updateInterval);
+        
+        // Initial setup
+        updateDisplay();
+    </script>
+</body>
+</html>

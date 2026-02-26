@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Water & Energy Monitoring Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <style>
+    body {
+      background: #050816;
+      color: #f5f5f5;
+    }
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+    }
+    header {
+      margin-bottom: 1.5rem;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .card {
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.7);
+    }
+    .card h3 {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #9ca3af;
+      margin-bottom: 0.3rem;
+    }
+    .card .value {
+      font-size: 1.6rem;
+      font-weight: 600;
+      color: #e5e7eb;
+    }
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      display: inline-block;
+      margin-right: 0.4rem;
+    }
+    .status-ok {
+      background: #22c55e;
+    }
+    .status-warn {
+      background: #eab308;
+    }
+    .status-alert {
+      background: #ef4444;
+    }
+    .machine-list {
+      margin-top: 0.5rem;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .machine-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.35rem 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      font-size: 0.85rem;
+    }
+    .machine-item strong {
+      color: #e5e7eb;
+    }
+    canvas {
+      background: #020617;
+      border-radius: 10px;
+      padding: 0.6rem;
+    }
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.2rem;
+      margin-top: 1.5rem;
+    }
+    .subtitle {
+      color: #9ca3af;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Industrial Water &amp; Energy Dashboard</h1>
+      <p class="subtitle">
+        TNI26032 &mdash; ESP32-based low-cost monitoring for metal processing plants.
+      </p>
+    </header>
+
+    <section class="cards">
+      <article class="card">
+        <h3>Total water today (L)</h3>
+        <div class="value" id="totalWater">0</div>
+      </article>
+      <article class="card">
+        <h3>Total energy today (kWh)</h3>
+        <div class="value" id="totalEnergy">0</div>
+      </article>
+      <article class="card">
+        <h3>Current flow (L/min)</h3>
+        <div class="value" id="currentFlow">0</div>
+      </article>
+      <article class="card">
+        <h3>Current power (kW)</h3>
+        <div class="value" id="currentPower">0</div>
+      </article>
+    </section>
+
+    <section class="cards">
+      <article class="card" style="grid-column: 1 / -1;">
+        <h3>Machines status</h3>
+        <div class="machine-list" id="machineList"></div>
+      </article>
+    </section>
+
+    <section class="charts">
+      <article>
+        <h3>Water flow vs time</h3>
+        <canvas id="waterChart" height="180"></canvas>
+      </article>
+      <article>
+        <h3>Power (kW) vs time</h3>
+        <canvas id="powerChart" height="180"></canvas>
+      </article>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    const totalWaterEl = document.getElementById('totalWater');
+    const totalEnergyEl = document.getElementById('totalEnergy');
+    const currentFlowEl = document.getElementById('currentFlow');
+    const currentPowerEl = document.getElementById('currentPower');
+    const machineListEl = document.getElementById('machineList');
+
+    const waterCtx = document.getElementById('waterChart').getContext('2d');
+    const powerCtx = document.getElementById('powerChart').getContext('2d');
+
+    const waterChart = new Chart(waterCtx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'Flow (L/min)',
+          data: [],
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56, 189, 248, 0.2)',
+          tension: 0.3
+        }]
+      },
+      options: {
+        plugins: { legend: { labels: { color: '#e5e7eb' } } },
+        scales: {
+          x: { ticks: { color: '#9ca3af' } },
+          y: { ticks: { color: '#9ca3af' } }
+        }
+      }
+    });
+
+    const powerChart = new Chart(powerCtx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'Power (kW)',
+          data: [],
+          borderColor: '#a855f7',
+          backgroundColor: 'rgba(168, 85, 247, 0.2)',
+          tension: 0.3
+        }]
+      },
+      options: {
+        plugins: { legend: { labels: { color: '#e5e7eb' } } },
+        scales: {
+          x: { ticks: { color: '#9ca3af' } },
+          y: { ticks: { color: '#9ca3af' } }
+        }
+      }
+    });
+
+    function formatTime(ms) {
+      const d = new Date(ms);
+      return d.toLocaleTimeString();
+    }
+
+    function statusFromMachine(m) {
+      const now = Date.now();
+      const ageSec = (now - m.lastTimestampMs) / 1000;
+
+      if (ageSec > 60) return { cls: 'status-alert', label: 'Offline' };
+
+      if (m.lastWaterFlow != null && m.lastWaterFlow > 40) {
+        return { cls: 'status-alert', label: 'Possible leak' };
+      }
+      if (m.lastPowerKw != null && m.lastPowerKw > 20) {
+        return { cls: 'status-warn', label: 'High usage' };
+      }
+      return { cls: 'status-ok', label: 'OK' };
+    }
+
+    async function refreshSummary() {
+      try {
+        const res = await fetch('/api/summary');
+        const data = await res.json();
+
+        totalWaterEl.textContent = data.totals.water_volume_l.toFixed(1);
+        totalEnergyEl.textContent = data.totals.energy_kwh.toFixed(1);
+
+        if (data.latest) {
+          const w = data.latest.water || {};
+          const e = data.latest.energy || {};
+          currentFlowEl.textContent = (w.flow_lpm ?? 0).toFixed(1);
+          currentPowerEl.textContent = (e.power_kw ?? 0).toFixed(1);
+        } else {
+          currentFlowEl.textContent = '0.0';
+          currentPowerEl.textContent = '0.0';
+        }
+
+        machineListEl.innerHTML = '';
+        (data.machines || []).forEach(m => {
+          const status = statusFromMachine(m);
+          const div = document.createElement('div');
+          div.className = 'machine-item';
+          div.innerHTML = `
+            <span>
+              <span class="status-dot ${status.cls}"></span>
+              <strong>${m.machine_id}</strong>
+              <span style="color:#9ca3af;">(${formatTime(m.lastTimestampMs)})</span>
+            </span>
+            <span style="color:#9ca3af;">
+              ${m.lastWaterFlow != null ? m.lastWaterFlow.toFixed(1) + ' L/min, ' : ''}
+              ${m.lastPowerKw != null ? m.lastPowerKw.toFixed(1) + ' kW' : ''}
+            </span>
+          `;
+          machineListEl.appendChild(div);
+        });
+      } catch (err) {
+        console.error('Summary error', err);
+      }
+    }
+
+    async function refreshHistory() {
+      try {
+        const res = await fetch('/api/history?minutes=60');
+        const data = await res.json();
+        const series = data.series || [];
+
+        const labels = series.map(p => formatTime(p.timestampMs));
+        const flows = series.map(p => p.flow_lpm);
+        const powers = series.map(p => p.power_kw);
+
+        waterChart.data.labels = labels;
+        waterChart.data.datasets[0].data = flows;
+        waterChart.update('none');
+
+        powerChart.data.labels = labels;
+        powerChart.data.datasets[0].data = powers;
+        powerChart.update('none');
+      } catch (err) {
+        console.error('History error', err);
+      }
+    }
+
+    function loop() {
+      refreshSummary();
+      refreshHistory();
+      setTimeout(loop, 5000);
+    }
+
+    loop();
+  </script>
+</body>
+</html>
+

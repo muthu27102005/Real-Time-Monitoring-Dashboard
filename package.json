@@ -1,0 +1,22 @@
+{
+  "name": "tn-impact-water-energy-monitor",
+  "version": "1.0.0",
+  "description": "Low-cost ESP32-based water and energy monitoring dashboard for industrial processes.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "esp32",
+    "iot",
+    "dashboard",
+    "water-monitoring",
+    "energy-monitoring"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2"
+  }
+}
